@@ -1,0 +1,4 @@
+# Extra packages for notebooks/test_backend.ipynb and the geemap helpers in backend.py
+-r requirements.txt
+geemap
+jupyter

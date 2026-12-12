@@ -1,70 +1,78 @@
-# Getting Started with Create React App
+# Ardi Invest — GeoAI Morocco
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+Geospatial resource & investment advisor for Morocco. Satellite indices from
+**Google Earth Engine** (groundwater storage anomaly `GWSA`, `NDWI`, `NDVI`, …)
+are aggregated per region / point and shown on an interactive map, with an AI
+chat advisor (Gemini, with a rule-based fallback) that turns the data into
+investment guidance (agriculture, solar/wind, tourism…). Includes an admin
+dashboard with chat statistics.
 
-## Available Scripts
+```
+morocco-gws/
+├── frontend/                 React app (Create React App, Leaflet, D3)
+│   ├── public/               static assets & images
+│   └── src/
+│       ├── components/       LandingPage, RoleSelection, AdminDashboard, Map/MoroccoMap
+│       ├── services/apii.js  API client (talks to http://localhost:8000)
+│       └── data/             Morocco regions GeoJSON (also read by the backend)
+└── backend/                  FastAPI service
+    ├── api.py                HTTP routes (/regions, /tile, /data/*, /layers, /land-profile, /chat, /admin/*)
+    ├── backend.py            Earth Engine analysis (indices, regions, time series)
+    ├── land_layers.py        Land-profile catalog: 37 agronomic layers (compute, colours, thresholds)
+    ├── land_profile.py       Land-profile extraction (point / region), map tiles, CSV export
+    ├── chat_advisor.py       AI investment advisor (Gemini + fallback)
+    ├── notebooks/            exploration notebook
+    ├── scripts/              API test scripts + extract_land_profiles.py (bulk CSV datasets)
+    ├── requirements.txt
+    └── .env.example          GEMINI_API_KEY
+```
 
-In the project directory, you can run:
+## Run
 
-### `npm start`
+**Backend** (port 8000)
+```bash
+cd backend
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env            # add your GEMINI_API_KEY
+earthengine authenticate        # once
+uvicorn api:app --reload --port 8000
+```
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in your browser.
+**Frontend** (port 3000)
+```bash
+cd frontend
+npm install
+npm start
+```
 
-The page will reload when you make changes.\
-You may also see any lint errors in the console.
+## Land profile (agronomic data layers)
 
-### `npm test`
+37 Earth Engine layers in 7 groups: **water** (rainfall, anomaly, variability, aridity,
+water deficit, soil moisture, distance to water), **soil** (pH, organic carbon, N, P, K,
+texture, water holding, depth), **climate** (temperature, frost, heat, growing degree
+days, chill hours, solar, wind, drought), **terrain** (elevation, slope, height above
+drainage), **land use & history** (land cover, cropland, irrigation, 10-year greenness,
+trend, cropping history), **access** (travel time, population, protected areas) and
+**future climate** (CMIP6 2041–2060).
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+Add or change a layer in `backend/land_layers.py` only: the API, map menu, legend,
+profile panel and exports all follow the catalog.
 
-### `npm run build`
+| Endpoint | Returns |
+|---|---|
+| `GET /layers` | catalog: categories, layers, legends, rating thresholds |
+| `GET /layers/{id}/tile?year=` | map tile URL + the year actually used |
+| `GET /land-profile?lat=&lon=&year=` or `?region=&year=` | all variables, rated good / fair / poor |
+| `GET /land-profile/export?...&format=csv\|json` | download |
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+Each yearly layer is clamped to its dataset's last complete year (e.g. TerraClimate
+lags ~1 year); the response says which year was used.
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
-
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
-
-### `npm run eject`
-
-**Note: this is a one-way operation. Once you `eject`, you can't go back!**
-
-If you aren't satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
-
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you're on your own.
-
-You don't have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn't feel obligated to use this feature. However we understand that this tool wouldn't be useful if you couldn't customize it when you are ready for it.
-
-## Learn More
-
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
-
-To learn React, check out the [React documentation](https://reactjs.org/).
-
-### Code Splitting
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
-
-### Analyzing the Bundle Size
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size](https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size)
-
-### Making a Progressive Web App
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app](https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app)
-
-### Advanced Configuration
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/advanced-configuration](https://facebook.github.io/create-react-app/docs/advanced-configuration)
-
-### Deployment
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
-
-### `npm run build` fails to minify
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+Bulk datasets (one row per place × year, one column per variable):
+```bash
+cd backend
+python scripts/extract_land_profiles.py --regions --years 2018 2024
+python scripts/extract_land_profiles.py --points my_points.csv --years 2024   # columns: lat, lon, …
+```
+Output goes to `backend/data/exports/`.
