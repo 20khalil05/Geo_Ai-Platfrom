@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { landProfileExportUrl } from '../../services/apii';
+import { seasonLabel } from './LayerMenu.jsx';
 import './LandProfile.css';
 
 const LEVELS = {
@@ -62,7 +63,7 @@ function VariableRow({ variable, year, activeLayerId, onShowLayer }) {
   const level = LEVELS[variable.level] || LEVELS.nodata;
   const yearNote =
     variable.year_used && variable.year_used !== year
-      ? `latest available: ${variable.year_used}`
+      ? `latest available: ${variable.period || seasonLabel(variable.year_used)}`
       : variable.period;
 
   return (
@@ -79,14 +80,16 @@ function VariableRow({ variable, year, activeLayerId, onShowLayer }) {
         </div>
         <Breakdown items={variable.breakdown} />
       </div>
-      <button
-        type="button"
-        className="lp-map-btn"
-        title="Show this layer on the map"
-        onClick={() => onShowLayer(variable.id)}
-      >
-        🗺
-      </button>
+      {variable.map !== false && (
+        <button
+          type="button"
+          className="lp-map-btn"
+          title="Show this layer on the map"
+          onClick={() => onShowLayer(variable.id)}
+        >
+          🗺
+        </button>
+      )}
     </div>
   );
 }
@@ -110,7 +113,7 @@ function LandProfilePanel({ state, year, activeLayerId, onShowLayer, onClose, on
             {target.kind === 'region'
               ? `${target.region} · regional mean`
               : `${Number(target.lat).toFixed(4)}, ${Number(target.lon).toFixed(4)} · 100 m radius`}
-            {' · '}{year}
+            {' · season '}{seasonLabel(year)}
           </div>
         </div>
         <button type="button" className="lp-close" onClick={onClose}>×</button>

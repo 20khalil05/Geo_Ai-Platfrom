@@ -1,0 +1,53 @@
+rows=374 places=11
+
+1) Evaporation demand (PET), mean of seasons 2005–2024, mm/season
+place                    TerraClim  ERA5 pev   ERA5 PM
+Souss (Taroudant)             1672      4722      1210
+Haouz (Marrakech)             1784      3333       920
+Tadla (Beni Mellal)           1703      5005      1087
+Doukkala                      1418      2310      1170
+Chaouia (Settat)              1542      2965      1187
+Saiss (Meknes)                1493      8016      1041
+Gharb                         1373      5504      1008
+Oriental (Berkane)            1393      2326       979
+Midelt                        1565      2504      1023
+Draa (Zagora)                 2410      5759      1544
+Tafilalet (Errachidia)        1905      5429      1194
+
+2) Water deficit (PET − AET): last-10-season mean and its rating, + season-to-season correlation with TerraClimate (2005–2024)
+place                         TerraClim        ERA5-PM  r(PM)       ERA5-pev r(pev)
+Souss (Taroudant)          1553 poor      1014 poor      0.84   4605 poor      0.85
+Haouz (Marrakech)          1584 poor       601 fair      0.77   3096 poor      0.74
+Tadla (Beni Mellal)        1404 poor       744 fair      0.85   4800 poor      0.86
+Doukkala                   1190 poor       943 fair      0.87   2088 poor      0.85
+Chaouia (Settat)           1279 poor       914 fair      0.85   2748 poor      0.83
+Saiss (Meknes)             1125 poor       598 fair      0.89   7879 poor      0.87
+Gharb                       982 fair       587 fair      0.90   5155 poor      0.86
+Oriental (Berkane)         1193 poor       699 fair      0.92   2096 poor      0.93
+Midelt                     1435 poor       749 fair      0.74   2292 poor      0.78
+Draa (Zagora)              2374 poor      1494 poor      0.73   5733 poor      0.72
+Tafilalet (Errachidia)     1832 poor      1115 poor      0.60   5424 poor      0.68
+→ same rating: ERA5-PM 4/11, ERA5-pev 10/11; median r: PM 0.85, pev 0.85; mean gap PM−TC -590 mm
+AET check (mm/season, 2005–2024 mean) TerraClim vs ERA5: Souss 170/245, Haouz 249/341, Tadla 378/385, Doukkala 275/259, Chaouia 320/319, Saiss 423/497, Gharb 424/459, Oriental 267/338, Midelt 174/308, Draa 72/58, Tafilalet 118/105
+
+3) Drought index: SPEIbase SPEI-12 (Aug) vs our own index = (CHIRPS − PET) standardised on 1991–2020 seasons
+   correlation 2005–2024 | drought seasons (< −1) in 2005–2024: SPEIbase vs ours | seasons flagged by both
+place                    SPEIbase |    TC-PET (method) |            ERA5-PM |           ERA5-pev
+Souss (Taroudant)              12 | r=0.64 n= 7 both= 6 | r=0.78 n= 7 both= 6 | r=0.71 n= 6 both= 5 |
+Haouz (Marrakech)              11 | r=0.67 n= 6 both= 4 | r=0.75 n= 9 both= 5 | r=0.74 n= 7 both= 7 |
+Tadla (Beni Mellal)            11 | r=0.86 n= 7 both= 5 | r=0.92 n= 6 both= 6 | r=0.90 n= 8 both= 7 |
+Doukkala                       10 | r=0.89 n= 6 both= 6 | r=0.86 n= 6 both= 6 | r=0.83 n= 6 both= 6 |
+Chaouia (Settat)               10 | r=0.91 n= 7 both= 6 | r=0.93 n= 7 both= 6 | r=0.87 n= 8 both= 7 |
+Saiss (Meknes)                 11 | r=0.90 n= 4 both= 4 | r=0.93 n= 4 both= 4 | r=0.84 n= 9 both= 8 |
+Gharb                          12 | r=0.93 n= 6 both= 6 | r=0.94 n= 6 both= 6 | r=0.81 n= 7 both= 6 |
+Oriental (Berkane)             12 | r=0.88 n= 8 both= 7 | r=0.89 n= 6 both= 6 | r=0.87 n= 8 both= 8 |
+Midelt                          9 | r=0.78 n= 6 both= 6 | r=0.77 n= 3 both= 3 | r=0.79 n= 7 both= 6 |
+Draa (Zagora)                  12 | r=0.75 n= 8 both= 7 | r=0.74 n= 4 both= 4 | r=0.73 n= 7 both= 5 |
+Tafilalet (Errachidia)         10 | r=0.77 n= 6 both= 6 | r=0.80 n= 5 both= 5 | r=0.71 n= 6 both= 5 |
+→ TerraClimate PET (method only)   median r 0.86; drought seasons 71 vs SPEIbase 120; agreement (both / either) 63/128 = 49%
+→ ERA5 Penman-Monteith             median r 0.86; drought seasons 63 vs SPEIbase 120; agreement (both / either) 57/126 = 45%
+→ ERA5 potential evap.             median r 0.81; drought seasons 79 vs SPEIbase 120; agreement (both / either) 70/129 = 54%
+
+4) Does the ERA5 bias cancel once standardised? our index with TerraClimate PET vs with ERA5-PM, 1991–2024
+median r 0.93 (min 0.76); drought seasons flagged by both / either: 67/101 = 66%
+SPEIbase mean SPEI-12 (Aug) over 2005–2024 by place: Souss -0.80, Haouz -0.67, Tadla -0.81, Doukkala -0.78, Chaouia -0.76, Saiss -0.62, Gharb -0.72, Oriental -0.94, Midelt -0.68, Draa -1.20, Tafilalet -1.03

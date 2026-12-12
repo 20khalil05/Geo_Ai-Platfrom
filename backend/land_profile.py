@@ -14,7 +14,7 @@ from concurrent.futures import ThreadPoolExecutor
 import ee
 
 import backend
-from land_layers import CATEGORIES, LAYERS, LAYERS_BY_ID, Layer, clamp_year, rate
+from land_layers import CATEGORIES, LAYERS, LAYERS_BY_ID, Layer, clamp_year, period_text, rate
 
 POINT_BUFFER_M = 100          # fine layers are averaged over a 100 m radius
 COARSE_SCALE_M = 500          # above this native scale, read the pixel under the point
@@ -26,6 +26,10 @@ _profile_cache: dict = {}
 
 
 class UnknownLayer(ValueError):
+    pass
+
+
+class NotMappable(ValueError):
     pass
 
 
@@ -45,6 +49,8 @@ def _build(layer: Layer, year: int):
 
 def get_layer_tile(layer_id: str, year: int) -> dict:
     layer = get_layer(layer_id)
+    if not layer.mappable:
+        raise NotMappable(f"'{layer_id}' is computed for points only and has no map.")
     year_used = clamp_year(layer, year)
     key = (layer_id, year_used)
     if key in _tile_cache:
@@ -91,7 +97,7 @@ def _reduce_region(layer: Layer, image: ee.Image, geometry: ee.Geometry):
                                    maxPixels=1e11, tileScale=4)
         return stats.get(layer.id).getInfo(), None
 
-    scale = max(layer.native_scale, REGION_SCALE_M)
+    scale = max(layer.native_scale, layer.region_scale or REGION_SCALE_M)
     if layer.classes:
         hist = image.reduceRegion(ee.Reducer.frequencyHistogram(), geometry, scale=scale,
                                   bestEffort=True, maxPixels=1e10, tileScale=4).get(layer.id).getInfo()
@@ -119,6 +125,7 @@ def _extract(layer: Layer, year: int, reducer_fn, geometry, mode: str) -> dict:
         "unit": layer.unit,
         "source": layer.source,
         "period": layer.period,
+        "map": layer.mappable,
         "year_used": None,
         "value": None,
         "label": None,
@@ -128,9 +135,22 @@ def _extract(layer: Layer, year: int, reducer_fn, geometry, mode: str) -> dict:
         "error": None,
     }
     try:
-        image, year_used = _build(layer, year)
-        value, breakdown = reducer_fn(layer, image, geometry)
+        detail = ""
+        if layer.point_fn:
+            year_used = clamp_year(layer, year)
+            entry["year_used"] = year_used
+            entry["period"] = period_text(layer, year_used)
+            if mode != "point":
+                entry["level"], entry["note"] = "info", "Computed for points only — click a location"
+                return entry
+            lon, lat = geometry.coordinates().getInfo()
+            result = layer.point_fn(lat, lon, year_used)
+            value, breakdown, detail = result["value"], None, result.get("detail", "")
+        else:
+            image, year_used = _build(layer, year)
+            value, breakdown = reducer_fn(layer, image, geometry)
         entry["year_used"] = year_used
+        entry["period"] = period_text(layer, year_used)
         if value is not None:
             if layer.classes:
                 cls = layer.classes.get(int(round(value)))
@@ -143,6 +163,8 @@ def _extract(layer: Layer, year: int, reducer_fn, geometry, mode: str) -> dict:
             entry["level"], entry["note"] = "info", "Total for the region"
         else:
             entry["level"], entry["note"] = rate(layer, entry["value"])
+        if detail:
+            entry["note"] = f"{entry['note']} ({detail})"
     except Exception as e:  # one failing dataset must not break the whole profile
         print(f"⚠️  Layer {layer.id} failed: {e}")
         entry["error"] = str(e)[:300]

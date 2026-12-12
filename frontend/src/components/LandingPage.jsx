@@ -123,13 +123,13 @@ export default function LandingPage({ onLaunch }) {
           <div className="landing-hero-left">
             <div className="landing-badge">
               <span className="landing-badge-dot"></span>
-              GEE & Gemini AI Driven Analytics
+              Google Earth Engine Driven Analytics
             </div>
             
             <h1>Smart Agricultural Investment Intelligence for Morocco</h1>
             
             <p className="landing-hero-subtitle">
-              Leverage satellite-powered multi-spectral analysis from Google Earth Engine, combined with Gemini AI, to identify secure aquifer reserves, assess land suitability, and make climate-resilient investment decisions across all 12 regions.
+              Leverage satellite-powered multi-spectral analysis from Google Earth Engine to identify secure aquifer reserves, assess land suitability, and make climate-resilient investment decisions across all 12 regions.
             </p>
 
             <div className="landing-hero-actions">
@@ -146,17 +146,17 @@ export default function LandingPage({ onLaunch }) {
             <div className="hero-trust-row">
               <div className="trust-item">
                 <span className="trust-icon">🛰️</span>
-                <span>Sentinel-2 & GRACE</span>
+                <span>MODIS & GRACE</span>
               </div>
               <div className="trust-divider"></div>
               <div className="trust-item">
-                <span className="trust-icon">🤖</span>
-                <span>Gemini Pro AI</span>
+                <span className="trust-icon">🧭</span>
+                <span>43 Land Layers</span>
               </div>
               <div className="trust-divider"></div>
               <div className="trust-item">
                 <span className="trust-icon">📊</span>
-                <span>7 GEE Indices</span>
+                <span>Seasonal & 20-yr Stats</span>
               </div>
             </div>
           </div>
@@ -243,7 +243,6 @@ export default function LandingPage({ onLaunch }) {
                     {activeSlide === 1 && "INDEX.GROUNDWATER_STORAGE"}
                     {activeSlide === 2 && "INDEX.NDWI_SURFACE_WATER"}
                     {activeSlide === 3 && "INDEX.NDVI_LAND_USE"}
-                    {activeSlide === 4 && "GEOAI_CHAT_ADVISOR.EXE"}
                   </div>
                 </div>
 
@@ -309,30 +308,6 @@ export default function LandingPage({ onLaunch }) {
                       </div>
                     </div>
                   </div>
-
-                  {/* Slide 4: AI Advisor */}
-                  <div className={`showcase-display chat-sim-display ${activeSlide === 4 ? 'active' : ''}`}>
-                    <div className="mock-chat-header">
-                      <div className="chat-sync-status">
-                        <span className="online-indicator"></span>
-                        <strong>GEE CHAT DATA SYNCED</strong>
-                      </div>
-                      <div className="mock-chat-badges">
-                        <span className="chat-badge">📅 2024</span>
-                        <span className="chat-badge">🚜 Land Suitability (LSI)</span>
-                        <span className="chat-badge">📍 Souss-Massa</span>
-                      </div>
-                    </div>
-                    <div className="mock-chat-messages">
-                      <div className="mock-chat-bubble user">
-                        Analyze Souss-Massa agricultural suitability and water risk in 2024.
-                      </div>
-                      <div className="mock-chat-bubble advisor">
-                        <p style={{ margin: '0 0 6px 0', color: '#7BD4E9' }}><strong>🤖 Ardi Invest Advisor:</strong></p>
-                        <p style={{ margin: 0 }}>Souss-Massa shows <strong>Moderate Viability (46/100)</strong>. Groundwater Recharge (GWR) is extremely low (1.93 mm/yr). We recommend <strong>Majhool Date Palms</strong> or <strong>Argan Trees</strong>, and warn against high-water crops.</p>
-                      </div>
-                    </div>
-                  </div>
                 </div>
               </div>
             </div>
@@ -342,20 +317,20 @@ export default function LandingPage({ onLaunch }) {
               <div className="showcase-slide" data-slide-id="1">
                 <span className="slide-number">01 / AQUIFER RESERVES</span>
                 <h3>Groundwater Storage & Recharge (GWSA & GWR)</h3>
-                <p>Assess subterranean supply and replenishment trends. Track gravity anomalies via GRACE (GWSA) alongside active recharge infiltration rates (GWR) derived from GLDAS land metadata, ensuring long-term climate-resilient water access.</p>
+                <p>Assess subterranean supply and replenishment trends. Track gravity anomalies via GRACE (GWSA) alongside recharge estimates (GWR) from the FLDAS land model, and the long-term groundwater trend since 2003.</p>
                 <div className="slide-tags">
                   <span className="slide-tag">GRACE Satellite</span>
-                  <span className="slide-tag">GLDAS</span>
+                  <span className="slide-tag">FLDAS</span>
                   <span className="slide-tag">Aquifer Mapping</span>
                 </div>
               </div>
 
               <div className="showcase-slide" data-slide-id="2">
                 <span className="slide-number">02 / RESERVOIR & BASIN HEALTH</span>
-                <h3>Surface Moisture & Water Quantity (NDWI & SWQ)</h3>
-                <p>Evaluate irrigation buffers and reservoir health. The platform combines Sentinel-2 NDWI surface moisture with scaled Surface Water Quantity (SWQ) indices to map open canal, lake, and reservoir abundance.</p>
+                <h3>Open Water & Irrigation Evidence (NDWI & Summer Greenness)</h3>
+                <p>Locate reservoirs and canals with the NDWI open-water index, and see which land has really been irrigated: fields that stay green through Morocco's dry summer, year after year, have proven access to water.</p>
                 <div className="slide-tags">
-                  <span className="slide-tag">Sentinel-2</span>
+                  <span className="slide-tag">MODIS</span>
                   <span className="slide-tag">NDWI</span>
                   <span className="slide-tag">Dam Monitoring</span>
                 </div>
@@ -363,25 +338,15 @@ export default function LandingPage({ onLaunch }) {
 
               <div className="showcase-slide" data-slide-id="3">
                 <span className="slide-number">03 / ARABLE SOIL & LAND SUITABILITY</span>
-                <h3>Vegetation Canopy & Land Suitability Index (NDVI & LSI)</h3>
-                <p>Locate fertile zones instantly. Track crop vegetation vigor via Sentinel-2 NDVI canopy density, and compute multi-spectral Land Suitability Index (LSI) scores combining soil wetness and leaf greenness.</p>
+                <h3>Vegetation Canopy & Cropping History (NDVI)</h3>
+                <p>Locate productive zones instantly. Track crop vigour with MODIS NDVI, the seasonal peak over the last 10 seasons and how often the land carried a crop.</p>
                 <div className="slide-tags">
                   <span className="slide-tag">NDVI</span>
-                  <span className="slide-tag">LSI</span>
+                  <span className="slide-tag">Crop History</span>
                   <span className="slide-tag">Crop Health</span>
                 </div>
               </div>
 
-              <div className="showcase-slide" data-slide-id="4">
-                <span className="slide-number">04 / CONTEXT-AWARE ADVISOR</span>
-                <h3>Synched Chat Advisor & Decisions Engine</h3>
-                <p>Get direct agricultural recommendations in plain language. The conversational assistant reads your map's active location and GEE indices to generate tailored soil treatment, crop advice, and investment guidelines.</p>
-                <div className="slide-tags">
-                  <span className="slide-tag">Gemini Pro</span>
-                  <span className="slide-tag">Context Sync</span>
-                  <span className="slide-tag">Crop Matching</span>
-                </div>
-              </div>
             </div>
           </div>
         </div>
@@ -401,7 +366,7 @@ export default function LandingPage({ onLaunch }) {
               <div className="step-number-circle">1</div>
               <div className="step-icon">🛰️</div>
               <h3>Satellite Data Ingestion</h3>
-              <p>Google Earth Engine streams multi-spectral imagery from Sentinel-2, Landsat, and GRACE satellites. Our backend computes 7 environmental indices across Morocco in real-time.</p>
+              <p>Google Earth Engine streams MODIS, GRACE, ERA5, CHIRPS and soil datasets. Our backend computes 4 core indices and 43 agronomic layers across Morocco on demand.</p>
             </div>
             <div className="step-connector">
               <div className="connector-line"></div>
@@ -419,9 +384,9 @@ export default function LandingPage({ onLaunch }) {
             </div>
             <div className="step-card reveal-on-scroll">
               <div className="step-number-circle">3</div>
-              <div className="step-icon">🤖</div>
-              <h3>AI-Powered Recommendations</h3>
-              <p>The Gemini-powered advisor reads your map's context — year, location, and all 7 indices — to generate tailored crop recommendations, risk assessments, and investment guidance.</p>
+              <div className="step-icon">🧭</div>
+              <h3>Land Profile & Export</h3>
+              <p>Open the land profile of any point or region: 43 agronomic variables (water, soil, climate, terrain, land use, access, future climate), each rated good, fair or poor, ready to export as CSV or JSON.</p>
             </div>
           </div>
         </div>
@@ -437,8 +402,8 @@ export default function LandingPage({ onLaunch }) {
               <p>Our platform accesses the Google Earth Engine data catalogs to stream satellite imagery from Landsat and Sentinel constellations in real-time. By computing mathematical combinations of light waves, we reveal indicators hidden to the naked eye.</p>
               <ul className="detail-bullet-list">
                 <li><strong>Groundwater Storage (GWSA) & Recharge (GWR)</strong>: Tracks deep regional aquifer changes, water table drops, and annual replenishment rates.</li>
-                <li><strong>Surface Water (NDWI) & Quantity (SWQ)</strong>: Measures soil moisture levels and scales open water pixels to protect against immediate drought risk.</li>
-                <li><strong>Vegetation Canopy (NDVI) & Land Suitability Index (LSI)</strong>: Monitors crop health and computes multi-spectral agricultural suitability scores.</li>
+                <li><strong>Open Water (NDWI) & Summer Irrigation</strong>: Maps reservoirs and open water, and detects land that stays green through the dry summer — evidence of irrigation.</li>
+                <li><strong>Vegetation Canopy (NDVI) & Cropping History</strong>: Monitors crop health, seasonal peak greenness and how many seasons the land was cropped.</li>
               </ul>
             </div>
             <div className="detail-right-img">
@@ -481,24 +446,24 @@ export default function LandingPage({ onLaunch }) {
         </div>
       </section>
 
-      {/* ── 7-Layer Index Grid ── */}
+      {/* ── Index Grid ── */}
       <section className="index-grid-section">
         <div className="index-grid-container">
           <div className="section-header reveal-on-scroll">
-            <span className="section-tag">7-LAYER ANALYSIS</span>
+            <span className="section-tag">KEY INDICATORS</span>
             <h2>Complete Environmental Index Suite</h2>
-            <p>Every location in Morocco is evaluated across seven complementary spectral and hydrological indices.</p>
+            <p>Four core satellite indices, plus 43 agronomic layers judged on farming seasons (September–August) and 10–20-season statistics.</p>
           </div>
 
           <div className="index-cards-grid">
             {[
               { icon: '💧', name: 'GWSA', full: 'Groundwater Storage Anomaly', desc: 'GRACE satellite gravity anomalies tracking deep aquifer volume changes over time.', color: '#4575b4' },
-              { icon: '🕳️', name: 'GWD', full: 'Groundwater Depth Change', desc: 'Water table depth fluctuations computed from GLDAS hydrological model outputs.', color: '#91bfdb' },
               { icon: '🌧️', name: 'GWR', full: 'Groundwater Recharge', desc: 'Annual infiltration rate estimating how fast precipitation replenishes aquifers.', color: '#2171b5' },
-              { icon: '🌊', name: 'NDWI', full: 'Surface Water Index', desc: 'Sentinel-2 normalized difference water index mapping surface moisture levels.', color: '#1E90FF' },
-              { icon: '💧', name: 'SWQ', full: 'Surface Water Quantity', desc: 'Scaled open water pixel density measuring reservoir and canal abundance.', color: '#4eb3d3' },
-              { icon: '🌾', name: 'NDVI', full: 'Vegetation Cover', desc: 'Sentinel-2 normalized difference vegetation index monitoring crop canopy density.', color: '#10b981' },
-              { icon: '🚜', name: 'LSI', full: 'Land Suitability Index', desc: 'Multi-spectral composite score combining soil wetness and leaf greenness.', color: '#056201' },
+              { icon: '🌊', name: 'NDWI', full: 'Open Water Index', desc: 'MODIS normalized difference water index mapping lakes, reservoirs and open water.', color: '#1E90FF' },
+              { icon: '🌾', name: 'NDVI', full: 'Vegetation Cover', desc: 'MODIS normalized difference vegetation index monitoring crop canopy density.', color: '#10b981' },
+              { icon: '🚿', name: 'IRR', full: 'Summer Irrigation', desc: 'Share of the last 10 summers where the land stayed green: evidence of real water access.', color: '#08519c' },
+              { icon: '🟫', name: 'TAW', full: 'Available Soil Water', desc: 'Water the root zone can store for crops, from soil texture, organic matter, depth and stones.', color: '#8c510a' },
+              { icon: '❄️', name: 'CP', full: 'Winter Chill', desc: 'Dynamic-model chill portions reached in 9 winters out of 10 — decides which fruit trees will flower.', color: '#2171b5' },
             ].map((idx, i) => (
               <div key={i} className="index-card reveal-on-scroll" style={{ '--index-color': idx.color }}>
                 <div className="index-card-header">
@@ -533,14 +498,14 @@ export default function LandingPage({ onLaunch }) {
             <p>Click anywhere on the map of Morocco to trigger a point-based GEE inspection. Receive instant coordinate values, water availability, and suitability classifications.</p>
           </div>
           <div className="explain-card reveal-on-scroll">
-            <div className="explain-icon-wrapper">🤖</div>
-            <h3>Synched Chat Context</h3>
-            <p>The AI Chat advisor is context-aware. Toggle "Sync Map Context" so the assistant automatically knows which year, index, and region you are looking at.</p>
+            <div className="explain-icon-wrapper">🧭</div>
+            <h3>Land Profile</h3>
+            <p>See every agronomic variable for a point or a region in one panel, rated against agronomic thresholds, and download it as CSV or JSON.</p>
           </div>
           <div className="explain-card reveal-on-scroll">
             <div className="explain-icon-wrapper">🚜</div>
-            <h3>7-Layer Decision Matrix</h3>
-            <p>Query GWSA, GWD, Recharge, NDWI, SWQ, NDVI, and LSI in parallel. Instantly receive crop matching rules and climate-resilient farming advice.</p>
+            <h3>Season-Aware Decision Data</h3>
+            <p>Values follow the Moroccan farming season (September–August) and long-term statistics — drought frequency, late-frost risk, groundwater trend — rather than one year's weather.</p>
           </div>
         </div>
       </section>
@@ -555,7 +520,7 @@ export default function LandingPage({ onLaunch }) {
             <span className="landing-cta-btn-icon">→</span>
           </button>
           <div className="landing-cta-subtext">
-            ⚡ POWERED BY GOOGLE EARTH ENGINE & GEMINI PRO
+            ⚡ POWERED BY GOOGLE EARTH ENGINE
           </div>
         </div>
       </section>
@@ -572,7 +537,6 @@ export default function LandingPage({ onLaunch }) {
               <span>React</span>
               <span>FastAPI</span>
               <span>Google Earth Engine</span>
-              <span>Gemini Pro AI</span>
               <span>Leaflet.js</span>
             </div>
             <div className="footer-copy">© 2024 Ardi Invest — Climate-Resilient Agricultural Investment Intelligence for Morocco</div>

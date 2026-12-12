@@ -1,3 +1,4 @@
+import { seasonLabel } from './LayerMenu.jsx';
 import './LandProfile.css';
 
 function formatTick(value) {
@@ -11,7 +12,11 @@ function formatTick(value) {
 function CatalogLegend({ layer, tileState, shifted }) {
   if (!layer) return null;
 
-  const yearNote = tileState?.yearUsed ? `Year: ${tileState.yearUsed}` : layer.period ? `Period: ${layer.period}` : 'Static layer';
+  const yearNote = tileState?.yearUsed
+    ? layer.window
+      ? `${layer.window} seasons to ${seasonLabel(tileState.yearUsed)}`
+      : `Season ${seasonLabel(tileState.yearUsed)}`
+    : layer.period ? `Period: ${layer.period}` : 'Static layer';
 
   return (
     <div className={`map-legend-card catalog-legend ${shifted ? 'shifted' : ''}`} key={layer.id}>

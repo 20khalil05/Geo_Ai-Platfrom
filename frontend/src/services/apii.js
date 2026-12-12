@@ -33,6 +33,7 @@ export async function getAllRegionsData(index, year) {
     return data.regions;
 }
 
+// Returns { tile_url, year_used }: GWSA falls back to the last season GRACE covers
 export async function getTileUrl(index, year) {
     const cacheKey = `${index}_${year}`;
     if (tileUrlCache[cacheKey]) {
@@ -46,8 +47,9 @@ export async function getTileUrl(index, year) {
     }
 
     const data = await response.json();
-    tileUrlCache[cacheKey] = data.tile_url;
-    return data.tile_url;
+    const info = { tile_url: data.tile_url, year_used: data.year_used ?? year };
+    tileUrlCache[cacheKey] = info;
+    return info;
 }
 
 export async function getTimeSeries(region, index, startYear, endYear) {
@@ -79,30 +81,6 @@ export async function getAdmin2TileUrl() {
     return data.tile_url;
 }
 
-export async function postChatQuery(message, history = [], context = {}) {
-    const response = await fetch(`${API_BASE}/chat`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-            message: message,
-            history: history,
-            current_year: context.year ? parseInt(context.year) : 2024,
-            current_index: context.index,
-            current_region: context.region,
-            current_location: context.location
-        })
-    });
-
-    if (!response.ok) {
-        throw new Error(`API error: ${response.status}`);
-    }
-
-    const data = await response.json();
-    return data.response;
-}
-
 export async function getPointData(lat, lon, year) {
     const params = new URLSearchParams({
         lat: lat,
@@ -121,9 +99,9 @@ export async function getPointData(lat, lon, year) {
 
 // Background preloader routine to cache all platform GEE data (years 2017 to 2024)
 export function preloadAllPlatformData(onProgress) {
-    const years = [2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024];
-    const tileIndices = ['GWSA', 'GWD', 'Surface Water', 'Land Use', 'Recharge', 'Water Quantity', 'Suitability'];
-    const regionIndices = ['gwsa', 'gwd', 'ndwi', 'ndvi', 'recharge', 'water_quantity', 'suitability'];
+    const years = [2026, 2025, 2024, 2023, 2022, 2021, 2020, 2019, 2018, 2017];   // newest first
+    const tileIndices = ['GWSA', 'Surface Water', 'Land Use', 'Recharge'];
+    const regionIndices = ['gwsa', 'ndwi', 'ndvi', 'recharge'];
     
     let completedTasks = 0;
     const totalTasks = years.length * (tileIndices.length + regionIndices.length);
@@ -151,24 +129,6 @@ export function preloadAllPlatformData(onProgress) {
     }
 
     startPreload();
-}
-
-// ── Admin Dashboard API ─────────────────────────────────────────────────────
-
-export async function getAdminStats() {
-    const response = await fetch(`${API_BASE}/admin/stats`);
-    if (!response.ok) {
-        throw new Error(`API error: ${response.status}`);
-    }
-    return await response.json();
-}
-
-export async function getAdminChatHistory(limit = 50, offset = 0) {
-    const response = await fetch(`${API_BASE}/admin/history?limit=${limit}&offset=${offset}`);
-    if (!response.ok) {
-        throw new Error(`API error: ${response.status}`);
-    }
-    return await response.json();
 }
 
 // ── Land profile: agronomic data layers ─────────────────────────────────────

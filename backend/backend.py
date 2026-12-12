@@ -52,7 +52,7 @@ map_dataset = "USDOS/LSIB_SIMPLE/2017"
 GRACE_DATASET = "NASA/GRACE/MASS_GRIDS_V04/MASCON"
 
 # Land-surface model: FLDAS Noah, MONTHLY, 0.1° (12 images/year).
-# Replaces GLDAS-2.1 Noah 3-hourly (2,920 images/year), which made every GWSA/GWD/Recharge
+# Replaces GLDAS-2.1 Noah 3-hourly (2,920 images/year), which made every GWSA/Recharge
 # request average thousands of images. Earth Engine has no monthly GLDAS-2.1 product.
 LSM_DATASET = "NASA/FLDAS/NOAH01/C/GL/M/V001"
 
@@ -101,62 +101,51 @@ def _get_lsm_baseline() -> ee.Image:
     return _lsm_baseline_image
 
 
+# Year N = farming season N-1/N: 1 September N-1 → 31 August N (rain falls October–April)
+def season_span(year: int):
+    return f"{year - 1}-09-01", f"{year}-09-01"
+
+
+GRACE_MIN_MONTHS = 6   # GRACE has no data from July 2017 to May 2018 and other single-month gaps
+
+
 def _gwsa_between(start, end) -> ee.Image:
-    """GWSA = GRACE_TWSA - (surface_storage_period - surface_storage_baseline), in cm."""
-    grace_twsa = (
-        ee.ImageCollection(GRACE_DATASET)
-        .select("lwe_thickness")
-        .filterDate(start, end)
-        .mean()
-    )
+    """GWSA = GRACE_TWSA - (surface_storage_period - surface_storage_baseline), in cm.
+    Masked when GRACE covers fewer than GRACE_MIN_MONTHS months of the period."""
+    grace = ee.ImageCollection(GRACE_DATASET).select("lwe_thickness").filterDate(start, end)
     surface_anomaly = _lsm_surface_storage(start, end).subtract(_get_lsm_baseline())
-    return grace_twsa.subtract(surface_anomaly).rename("gwsa")
+    gwsa = grace.mean().subtract(surface_anomaly).rename("gwsa")
+    return gwsa.updateMask(ee.Image.constant(grace.size()).gte(GRACE_MIN_MONTHS))
+
+
+_grace_last_season = None
+
+
+def grace_last_season() -> int:
+    """Last farming season (Sep→Aug) covered by GRACE. The Earth Engine collection lags
+    by a year or more (it ended in September 2024 when this was written)."""
+    global _grace_last_season
+    if _grace_last_season is None:
+        try:
+            last = ee.Date(ee.ImageCollection(GRACE_DATASET).aggregate_max("system:time_start"))
+            year, month = last.get("year").getInfo(), last.get("month").getInfo()
+            _grace_last_season = year if month >= 8 else year - 1
+        except Exception as e:
+            print(f"⚠️  Could not read the latest GRACE date: {e}")
+            return 2024
+    return _grace_last_season
+
+
+def core_season(index: str, year: int) -> int:
+    """Season actually used for a core index: GWSA falls back to the last GRACE season."""
+    if index.lower() in ("gwsa", "grace"):
+        return min(int(year), grace_last_season())
+    return int(year)
 
 
 def get_gwsa_image(year: int) -> ee.Image:
-    """Computes true Groundwater Storage Anomaly (GWSA) for a given year.
-    Returns a single-band ee.Image named 'gwsa'."""
-    return _gwsa_between(f"{year}-01-01", f"{year + 1}-01-01")
-
-
-# OpenLandMap sand fraction dataset used to derive spatially-varying Specific Yield (Sy)
-# Sy varies from ~0.046 (clay) to ~0.27 (sand) based on the USGS empirical relationship
-OPENLANDMAP_SAND = "OpenLandMap/SOL/SOL_SAND-WFRACTION_USDA-3A1A1A_M/v02"
-
-# Cache for the Sy image (computed once, reused forever)
-_sy_image = None
-
-
-def _get_specific_yield_map() -> ee.Image:
-    """Builds a spatially-varying Specific Yield (Sy) map from OpenLandMap soil sand fraction.
-    Uses the USGS empirical pedotransfer function: Sy = 0.042 + 0.0023 × sand%
-    where sand% is the weight fraction of sand (0-100) at 0-10cm depth.
-    Resolution: 250m. Returns a single-band ee.Image named 'sy'."""
-    global _sy_image
-    if _sy_image is not None:
-        return _sy_image
-
-    # Load sand fraction (%) at shallowest depth layer (b0 = 0 cm)
-    sand_pct = ee.Image(OPENLANDMAP_SAND).select("b0")
-
-    # USGS empirical relationship: Sy = 0.042 + 0.0023 * sand(%)
-    # Clamp Sy to [0.02, 0.30] to avoid extreme outliers
-    sy = sand_pct.multiply(0.0023).add(0.042).clamp(0.02, 0.30).rename("sy")
-
-    _sy_image = sy
-    return _sy_image
-
-
-def _gwsa_to_gwd(gwsa: ee.Image) -> ee.Image:
-    """Converts a GWSA image (cm) to water-table change (m): GWSA / (Sy × 100)."""
-    return gwsa.divide(_get_specific_yield_map().multiply(100)).rename("gwd")
-
-
-def get_gwd_image(year: int) -> ee.Image:
-    """Computes Groundwater Depth Change (GWD) in meters for a given year.
-    Positive = water table rising, Negative = water table dropping.
-    Returns a single-band ee.Image named 'gwd'."""
-    return _gwsa_to_gwd(get_gwsa_image(year).resample('bilinear'))
+    """Groundwater Storage Anomaly (cm) for a farming season. Single band 'gwsa'."""
+    return _gwsa_between(*season_span(year))
 
 
 _boundary_geom = None
@@ -184,8 +173,8 @@ def _recharge_between(start, end) -> ee.Image:
 
 
 def get_recharge_image(year: int) -> ee.Image:
-    """Computes Groundwater Recharge proxy in mm for a given year."""
-    return _recharge_between(f"{year}-01-01", f"{year + 1}-01-01")
+    """Groundwater recharge proxy in mm/year for a farming season."""
+    return _recharge_between(*season_span(year))
 
 
 def _ndvi_between(start, end) -> ee.Image:
@@ -214,45 +203,12 @@ def _ndwi_between(start, end) -> ee.Image:
 
 
 def get_ndvi_image(year: int) -> ee.Image:
-    return _ndvi_between(f"{year}-01-01", f"{year + 1}-01-01")
+    return _ndvi_between(*season_span(year))
 
 
 def get_ndwi_image(year: int) -> ee.Image:
-    return _ndwi_between(f"{year}-01-01", f"{year + 1}-01-01")
+    return _ndwi_between(*season_span(year))
 
-
-# Water Quantity and Suitability are simple formulas on NDWI / NDVI. The scalar versions are used
-# whenever NDVI/NDWI values are already known, so no extra Earth Engine computation is needed.
-def water_quantity_from_ndwi(ndwi):
-    """Quantity = NDWI clamped to [0, 0.5], scaled to [0, 1]."""
-    if ndwi is None:
-        return None
-    return min(max(ndwi, 0.0), 0.5) / 0.5
-
-
-def suitability_from_indices(ndvi, ndwi):
-    """Suitability = 0.6 * NDVI + 0.4 * (NDWI + 0.2), clamped to [0, 1]."""
-    if ndvi is None or ndwi is None:
-        return None
-    return min(max(0.6 * ndvi + 0.4 * (ndwi + 0.2), 0.0), 1.0)
-
-
-def _water_quantity_from_ndwi_image(ndwi: ee.Image) -> ee.Image:
-    return ndwi.clamp(0, 0.5).divide(0.5).rename("water_quantity")
-
-
-def _suitability_from_images(ndvi: ee.Image, ndwi: ee.Image) -> ee.Image:
-    return ndvi.multiply(0.6).add(ndwi.add(0.2).multiply(0.4)).clamp(0, 1).rename("suitability")
-
-
-def get_water_quantity_image(year: int) -> ee.Image:
-    """Estimates surface water presence/quantity from NDWI (map tiles)."""
-    return _water_quantity_from_ndwi_image(get_ndwi_image(year))
-
-
-def get_suitability_image(year: int) -> ee.Image:
-    """Computes Land Suitability Index (0 to 1) from NDVI and NDWI (map tiles)."""
-    return _suitability_from_images(get_ndvi_image(year), get_ndwi_image(year))
 
 def admin2() -> str:
     # 1. Load the regions from our custom local FeatureCollection (already includes all 12 regions)
@@ -311,32 +267,6 @@ def gwsa_map(year: int):
         vis_params=gw_vis,
         label="Groundwater Storage Anomaly (cm)",
         layer_name="GW_Colorbar",
-        orientation="horizontal",
-        transparent_bg=True,
-    )
-
-    return Map
-
-
-def gwd_map(year: int):
-    import geemap  # notebook-only dependency (requirements-notebook.txt)
-    # Computes Groundwater Depth Change (GWD) in meters for a given year, clips to Morocco
-    morocco_border = get_boundary()
-    gwd = get_gwd_image(year).clip(morocco_border)
-
-    gwd_vis = {
-        "min": -2,
-        "max": 2,
-        "palette": ["#d73027", "#fc8d59", "#fee090", "#e0f3f8", "#91bfdb", "#4575b4"],
-    }
-
-    Map = geemap.Map()
-    Map.centerObject(morocco_border, 5)
-    Map.addLayer(gwd, gwd_vis, f"Groundwater Depth Change {year}")
-    Map.add_colorbar(
-        vis_params=gwd_vis,
-        label="Groundwater Depth Change (m)",
-        layer_name="GWD_Colorbar",
         orientation="horizontal",
         transparent_bg=True,
     )
@@ -461,54 +391,20 @@ def ndvi_data(year: int, region: ee.Geometry) -> dict:
     return data.getInfo()
 
 
-def gwd_data(year: int, region: ee.Geometry) -> dict:
-    # Computes Groundwater Depth Change (GWD) in meters for a given year, returns spatial mean inside the given region as dict
-    gwd = get_gwd_image(year)
-
-    data = gwd.reduceRegion(
-        reducer=ee.Reducer.mean(),
-        geometry=region,
-        scale=55000,
-        maxPixels=1e9,
-    )
-    return data.getInfo()
-
-
 def get_all_regions_data(year: int, index: str) -> dict:
     # Computes spatial mean index values for all 12 Moroccan regions at once using reduceRegions to minimize GEE calls
     # Check cache first
     index_lower = index.lower()
-    if index_lower in ["water_quantity", "water quantity", "surface water quantity"]:
-        index_lower = "water_quantity"
-    elif index_lower in ["suitability", "land suitability"]:
-        index_lower = "suitability"
-    elif index_lower in ["recharge", "groundwater recharge"]:
+    if index_lower in ["recharge", "groundwater recharge"]:
         index_lower = "recharge"
 
     cache_key = f"{index_lower}_{year}"
     if cache_key in _regions_cache:
         return _regions_cache[cache_key]
 
-    # Derived indices: arithmetic on the (cached) NDVI / NDWI regional means, no extra Earth Engine call
-    if index_lower == "water_quantity":
-        ndwi = get_all_regions_data(year, "ndwi")
-        result = {name: water_quantity_from_ndwi(v) for name, v in ndwi.items()}
-        if result:
-            _regions_cache[cache_key] = result
-        return result
-    if index_lower == "suitability":
-        ndvi = get_all_regions_data(year, "ndvi")
-        ndwi = get_all_regions_data(year, "ndwi")
-        result = {name: suitability_from_indices(ndvi.get(name), ndwi.get(name)) for name in ndvi}
-        if result:
-            _regions_cache[cache_key] = result
-        return result
-
     regions = get_morocco_regions().filter(ee.Filter.eq("shapeGroup", "MAR"))
     if index_lower == "gwsa":
         image, band_name, scale = get_gwsa_image(year), "gwsa", 55000
-    elif index_lower == "gwd":
-        image, band_name, scale = get_gwd_image(year), "gwd", 55000
     elif index_lower == "ndwi":
         image, band_name, scale = get_ndwi_image(year), "ndwi", 5000
     elif index_lower == "ndvi":
@@ -516,7 +412,7 @@ def get_all_regions_data(year: int, index: str) -> dict:
     elif index_lower == "recharge":
         image, band_name, scale = get_recharge_image(year), "recharge", 11000
     else:
-        raise ValueError(f"Invalid index '{index}'. Use 'gwsa', 'gwd', 'ndwi', 'ndvi', 'recharge', 'water_quantity', or 'suitability'.")
+        raise ValueError(f"Invalid index '{index}'. Use 'gwsa', 'ndwi', 'ndvi' or 'recharge'.")
 
     try:
         reduced = image.reduceRegions(
@@ -554,24 +450,18 @@ def get_time_series(region_name: str, index: str, start_year: int, end_year: int
     # Each builder takes (start, end) ee.Dates and returns (image, band_name, scale)
     if index_lower in ["gwsa", "grace"]:
         builder = lambda s, e: (_gwsa_between(s, e), "gwsa", 55000)
-    elif index_lower in ["gwd", "groundwater depth"]:
-        builder = lambda s, e: (_gwsa_to_gwd(_gwsa_between(s, e)), "gwd", 55000)
     elif index_lower == "ndwi":
         builder = lambda s, e: (_ndwi_between(s, e), "ndwi", 1000)
     elif index_lower == "ndvi":
         builder = lambda s, e: (_ndvi_between(s, e), "ndvi", 1000)
     elif index_lower in ["recharge", "groundwater recharge"]:
         builder = lambda s, e: (_recharge_between(s, e), "recharge", 11000)
-    elif index_lower in ["water_quantity", "water quantity", "surface water quantity"]:
-        builder = lambda s, e: (_water_quantity_from_ndwi_image(_ndwi_between(s, e)), "water_quantity", 1000)
-    elif index_lower in ["suitability", "land suitability"]:
-        builder = lambda s, e: (_suitability_from_images(_ndvi_between(s, e), _ndwi_between(s, e)), "suitability", 1000)
     else:
-        raise ValueError(f"Invalid index '{index}'. Use 'gwsa', 'gwd', 'ndwi', 'ndvi', 'recharge', 'water_quantity', or 'suitability'.")
+        raise ValueError(f"Invalid index '{index}'. Use 'gwsa', 'ndwi', 'ndvi' or 'recharge'.")
 
     def compute_year(y):
         y = ee.Number(y)
-        start = ee.Date.fromYMD(y, 1, 1)
+        start = ee.Date.fromYMD(y.subtract(1), 9, 1)   # farming season y-1/y
         end = start.advance(1, "year")
         image, band, scale = builder(start, end)
         val = image.reduceRegion(
@@ -628,13 +518,6 @@ def get_tile_url(year: int, index: str) -> str:
                 "#207401", "#056201",
             ],
         }
-    elif index_lower in ["gwd", "groundwater depth"]:
-        image = get_gwd_image(year).clip(morocco_border)
-        vis_params = {
-            "min": -2,
-            "max": 2,
-            "palette": ["#d73027", "#fc8d59", "#fee090", "#e0f3f8", "#91bfdb", "#4575b4"],
-        }
     elif index_lower in ["recharge", "groundwater recharge"]:
         image = get_recharge_image(year).resample('bilinear').clip(morocco_border)
         vis_params = {
@@ -642,22 +525,8 @@ def get_tile_url(year: int, index: str) -> str:
             "max": 8,
             "palette": ["#d73027", "#fc8d59", "#fee090", "#e0f3f8", "#91bfdb", "#4575b4"],
         }
-    elif index_lower in ["water quantity", "water_quantity", "surface water quantity"]:
-        image = get_water_quantity_image(year).clip(morocco_border)
-        vis_params = {
-            "min": 0,
-            "max": 1,
-            "palette": ["#f7fcf0", "#e0f3db", "#ccebc5", "#a8ddb5", "#7bccc4", "#4eb3d3", "#2b8cbe", "#08589e"],
-        }
-    elif index_lower in ["suitability", "land suitability"]:
-        image = get_suitability_image(year).clip(morocco_border)
-        vis_params = {
-            "min": 0,
-            "max": 0.8,
-            "palette": ["#f7fc74", "#dbf374", "#c5eb74", "#a5dd74", "#74cc74", "#4eb374", "#2bbe74", "#056201"],
-        }
     else:
-        raise ValueError(f"Invalid index '{index}'. Use 'gwsa', 'gwd', 'surface water' (ndwi), 'land use' (ndvi), 'recharge', 'water quantity', or 'suitability'.")
+        raise ValueError(f"Invalid index '{index}'. Use 'gwsa', 'surface water' (ndwi), 'land use' (ndvi) or 'recharge'.")
         
     map_id = image.getMapId(vis_params)
     tile_url = map_id["tile_fetcher"].url_format
@@ -669,7 +538,6 @@ def get_point_data(lat: float, lon: float, year: int) -> dict:
     Queries Earth Engine at a single coordinate using appropriate buffers in parallel.
     - Groundwater (GRACE) and recharge: 25km buffer due to low satellite resolution.
     - NDWI and NDVI (MODIS): 250m buffer, the MODIS pixel size.
-    - Water quantity and suitability are derived from NDWI/NDVI locally (no extra Earth Engine call).
     """
     point = ee.Geometry.Point([lon, lat])
 
@@ -685,15 +553,14 @@ def get_point_data(lat: float, lon: float, year: int) -> dict:
             print(f"EE Point {label} error: {e}")
             return None
 
-    with ThreadPoolExecutor(max_workers=5) as executor:
-        f_gwsa = executor.submit(reduce_at, get_gwsa_image(year), "gwsa", 25000, 25000, "GW")
-        f_gwd = executor.submit(reduce_at, get_gwd_image(year), "gwd", 25000, 25000, "GWD")
+    with ThreadPoolExecutor(max_workers=4) as executor:
+        gwsa_year = core_season("gwsa", year)
+        f_gwsa = executor.submit(reduce_at, get_gwsa_image(gwsa_year), "gwsa", 25000, 25000, "GW")
         f_ndwi = executor.submit(reduce_at, get_ndwi_image(year), "ndwi", 250, 250, "NDWI")
         f_ndvi = executor.submit(reduce_at, get_ndvi_image(year), "ndvi", 250, 250, "NDVI")
         f_recharge = executor.submit(reduce_at, get_recharge_image(year), "recharge", 25000, 11000, "recharge")
 
         gw_val = f_gwsa.result()
-        gwd_val = f_gwd.result()
         ndwi_val = f_ndwi.result()
         ndvi_val = f_ndvi.result()
         recharge_val = f_recharge.result()
@@ -703,10 +570,8 @@ def get_point_data(lat: float, lon: float, year: int) -> dict:
         "lon": lon,
         "year": year,
         "gwsa": gw_val,
-        "gwd": gwd_val,
+        "gwsa_year": gwsa_year,
         "ndwi": ndwi_val,
         "ndvi": ndvi_val,
         "recharge": recharge_val,
-        "water_quantity": water_quantity_from_ndwi(ndwi_val),
-        "suitability": suitability_from_indices(ndvi_val, ndwi_val),
     }

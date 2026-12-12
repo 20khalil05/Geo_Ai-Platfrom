@@ -7,6 +7,13 @@ export function layerIdFromFilter(filter) {
   return filter && filter.startsWith(LAYER_PREFIX) ? filter.slice(LAYER_PREFIX.length) : null;
 }
 
+/** Year N is the farming season N-1/N (September → August). */
+export function seasonLabel(year) {
+  if (year === null || year === undefined) return '';
+  const y = Number(year);
+  return `${y - 1}/${String(y).slice(-2)}`;
+}
+
 export function findLayer(catalog, layerId) {
   if (!catalog || !layerId) return null;
   for (const category of catalog.categories) {
@@ -24,7 +31,6 @@ const CORE_GROUPS = [
     icon: '💧',
     items: [
       { filter: 'GWSA', name: 'Storage anomaly (GWSA)' },
-      { filter: 'GWD', name: 'Depth change (GWD)' },
       { filter: 'Recharge', name: 'Recharge rate (GWR)' },
     ],
   },
@@ -33,8 +39,7 @@ const CORE_GROUPS = [
     name: 'Surface water',
     icon: '🌊',
     items: [
-      { filter: 'Surface Water', name: 'Moisture index (NDWI)' },
-      { filter: 'Water Quantity', name: 'Water quantity (SWQ)' },
+      { filter: 'Surface Water', name: 'Open water index (NDWI)' },
     ],
   },
   {
@@ -43,7 +48,6 @@ const CORE_GROUPS = [
     icon: '🌍',
     items: [
       { filter: 'Land Use', name: 'Vegetation cover (NDVI)' },
-      { filter: 'Suitability', name: 'Land suitability (LSI)' },
     ],
   },
 ];
@@ -54,7 +58,8 @@ function buildGroups(catalog) {
     id: category.id,
     name: category.name,
     icon: category.icon,
-    items: category.layers.map((layer) => ({
+    // point-only layers (e.g. winter chill) have no map: they appear in the land profile only
+    items: category.layers.filter((layer) => layer.map !== false).map((layer) => ({
       filter: `${LAYER_PREFIX}${layer.id}`,
       name: layer.name,
       hint: `${layer.description}\nSource: ${layer.source}`,
