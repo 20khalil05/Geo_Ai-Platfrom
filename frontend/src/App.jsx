@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import MoroccoMap from './components/Map/MoroccoMap.jsx';
-import { preloadAllPlatformData, getLayerCatalog } from './services/apii.js';
+import { preloadSeason, getLayerCatalog } from './services/apii.js';
 import LayerMenu, { seasonLabel } from './components/LandProfile/LayerMenu.jsx';
 import LandingPage from './components/LandingPage.jsx';
 import './App.css';
@@ -52,12 +52,10 @@ function App() {
     };
   }, [view]);
 
-  // Pre-download all platform GEE index layers and average metrics in the background
+  // Warm the cache for the season on screen only, one request at a time
   useEffect(() => {
-    preloadAllPlatformData((progress) => {
-      console.log(`📦 Morocco GEE preloader: ${progress}% cached`);
-    });
-  }, []);
+    if (view === 'platform') preloadSeason(debouncedYear);
+  }, [view, debouncedYear]);
 
   const handleFilterChange = (filter) => {
     setActiveFilter(filter);

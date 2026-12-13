@@ -94,23 +94,23 @@ function SpatialInspectorCard({ inspector, onClose }) {
                 </span>
               </div>
 
-              {data.recharge !== undefined && (
+              {data.surplus !== undefined && (
                 <div className="inspector-index-item">
-                  <span className="inspector-index-label">🌧️ Groundwater Recharge (GWR)</span>
+                  <span className="inspector-index-label">🌧️ Water Surplus (rain − ET)</span>
                   <span className="inspector-index-value" style={{
-                    color: data.recharge === null ? '#94a3b8' : data.recharge < 0.0 ? '#f87171' : data.recharge < 4.0 ? '#fbbf24' : '#34d399'
+                    color: data.surplus === null ? '#94a3b8' : data.surplus < 10 ? '#f87171' : data.surplus < 50 ? '#fbbf24' : '#34d399'
                   }}>
-                    {data.recharge !== null ? `${data.recharge.toFixed(3)} mm` : 'No Data'}
+                    {data.surplus !== null ? `${data.surplus.toFixed(0)} mm` : 'No Data'}
                   </span>
                 </div>
               )}
 
               <div className="inspector-index-item">
-                <span className="inspector-index-label">🌊 Surface Water (NDWI)</span>
+                <span className="inspector-index-label">💦 Vegetation Moisture (NDMI)</span>
                 <span className="inspector-index-value" style={{
-                  color: data.ndwi === null ? '#94a3b8' : data.ndwi < -0.2 ? '#f87171' : data.ndwi < 0.15 ? '#fbbf24' : '#34d399'
+                  color: data.ndmi === null ? '#94a3b8' : data.ndmi < 0 ? '#f87171' : data.ndmi < 0.2 ? '#fbbf24' : '#34d399'
                 }}>
-                  {data.ndwi !== null ? data.ndwi.toFixed(3) : 'No Data'}
+                  {data.ndmi !== null ? data.ndmi.toFixed(3) : 'No Data'}
                 </span>
               </div>
 
@@ -289,9 +289,9 @@ function MoroccoMap({ selectedYear, activeFilter, adminLevel, inspector, onInspe
             gwsa: data.gwsa,
             gwsa_year: data.gwsa_year,
             year: data.year,
-            ndwi: data.ndwi,
+            ndmi: data.ndmi,
             ndvi: data.ndvi,
-            recharge: data.recharge
+            surplus: data.surplus
           }
         };
       });
@@ -320,11 +320,11 @@ function MoroccoMap({ selectedYear, activeFilter, adminLevel, inspector, onInspe
     loadProfile({ kind: 'region', region: regionName }, selectedYearRef.current);
 
     try {
-      const [gwData, ndwiData, ndviData, rechargeData] = await Promise.all([
+      const [gwData, ndmiData, ndviData, surplusData] = await Promise.all([
         getAllRegionsData('gwsa', selectedYearRef.current).catch(() => ({})),
-        getAllRegionsData('ndwi', selectedYearRef.current).catch(() => ({})),
+        getAllRegionsData('ndmi', selectedYearRef.current).catch(() => ({})),
         getAllRegionsData('ndvi', selectedYearRef.current).catch(() => ({})),
-        getAllRegionsData('recharge', selectedYearRef.current).catch(() => ({}))
+        getAllRegionsData('surplus', selectedYearRef.current).catch(() => ({}))
       ]);
 
       onInspect(prev => {
@@ -334,9 +334,9 @@ function MoroccoMap({ selectedYear, activeFilter, adminLevel, inspector, onInspe
           loading: false,
           data: {
             gwsa: gwData[regionName] !== undefined ? gwData[regionName] : null,
-            ndwi: ndwiData[regionName] !== undefined ? ndwiData[regionName] : null,
+            ndmi: ndmiData[regionName] !== undefined ? ndmiData[regionName] : null,
             ndvi: ndviData[regionName] !== undefined ? ndviData[regionName] : null,
-            recharge: rechargeData[regionName] !== undefined ? rechargeData[regionName] : null
+            surplus: surplusData[regionName] !== undefined ? surplusData[regionName] : null
           }
         };
       });
@@ -519,15 +519,15 @@ function MoroccoMap({ selectedYear, activeFilter, adminLevel, inspector, onInspe
         { label: "Moderate Deficit (-1.0 to 0.0 cm)", color: "#fc8d59" },
         { label: "Severe Deficit (-2.0 to -1.0 cm)", color: "#d73027" },
       ];
-    } else if (activeFilter === 'Surface Water') {
-      title = "NDWI — Surface Water";
+    } else if (activeFilter === 'Moisture') {
+      title = "NDMI — Vegetation Moisture";
       legendItems = [
-        { label: "Permanent Water (0.5)", color: "#0000CD" },
-        { label: "Water Bodies (0.3)", color: "#1E90FF" },
-        { label: "Shallow Water (0.1)", color: "#87CEEB" },
-        { label: "Wet / Humid Soil (0.0)", color: "#FFFACD" },
-        { label: "Dry Soil (-0.2)", color: "#D2691E" },
-        { label: "Very Dry Soil (-0.5)", color: "#8B4513" },
+        { label: "Well-watered crops / forest (≥ 0.5)", color: "#01665e" },
+        { label: "Moist vegetation (0.35)", color: "#5ab4ac" },
+        { label: "Moderate moisture (0.2)", color: "#c7eae5" },
+        { label: "Dry vegetation (0.05)", color: "#f6e8c3" },
+        { label: "Very dry / sparse (-0.1)", color: "#d8b365" },
+        { label: "Bare dry soil (≤ -0.2)", color: "#8c510a" },
       ];
     } else if (activeFilter === 'Land Use' || activeFilter === 'NDVI') {
       title = "NDVI — Land Use / Vegetation";
@@ -539,15 +539,15 @@ function MoroccoMap({ selectedYear, activeFilter, adminLevel, inspector, onInspe
         { label: "Bare Soil (0.1)", color: "#CE7E45" },
         { label: "No Vegetation (0.0)", color: "#FFFFFF" },
       ];
-    } else if (activeFilter === 'Recharge') {
-      title = "GWR — Groundwater Recharge (mm/yr)";
+    } else if (activeFilter === 'Water Surplus') {
+      title = "Water Surplus — rain − ET (mm/season)";
       legendItems = [
-        { label: "High Surplus (+5.0 to +8.0 mm/yr)", color: "#4575b4" },
-        { label: "Moderate Surplus (+2.0 to +5.0 mm/yr)", color: "#91bfdb" },
-        { label: "Mild Surplus (+0.5 to +2.0 mm/yr)", color: "#e0f3f8" },
-        { label: "Normal / Stable (0.0 to +0.5 mm/yr)", color: "#fee090" },
-        { label: "Moderate Deficit (-5.0 to 0.0 mm/yr)", color: "#fc8d59" },
-        { label: "Severe Deficit (-10.0 to -5.0 mm/yr)", color: "#d73027" },
+        { label: "Large surplus, recharge zone (≥ 300)", color: "#4575b4" },
+        { label: "Surplus (≈ 230)", color: "#91bfdb" },
+        { label: "Moderate (≈ 160)", color: "#e0f3f8" },
+        { label: "Small (≈ 90)", color: "#fee090" },
+        { label: "Almost none (≈ 20)", color: "#fc8d59" },
+        { label: "Deficit (≤ -50)", color: "#d73027" },
       ];
     }
 

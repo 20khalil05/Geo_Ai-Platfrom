@@ -31,15 +31,15 @@ const CORE_GROUPS = [
     icon: '💧',
     items: [
       { filter: 'GWSA', name: 'Storage anomaly (GWSA)' },
-      { filter: 'Recharge', name: 'Recharge rate (GWR)' },
+      { filter: 'Water Surplus', name: 'Water surplus (rain − ET)' },
     ],
   },
   {
     id: 'surface',
-    name: 'Surface water',
+    name: 'Moisture',
     icon: '🌊',
     items: [
-      { filter: 'Surface Water', name: 'Open water index (NDWI)' },
+      { filter: 'Moisture', name: 'Vegetation moisture (NDMI)' },
     ],
   },
   {

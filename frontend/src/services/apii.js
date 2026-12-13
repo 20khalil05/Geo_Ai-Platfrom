@@ -97,38 +97,16 @@ export async function getPointData(lat, lon, year) {
     return await response.json();
 }
 
-// Background preloader routine to cache all platform GEE data (years 2017 to 2024)
-export function preloadAllPlatformData(onProgress) {
-    const years = [2026, 2025, 2024, 2023, 2022, 2021, 2020, 2019, 2018, 2017];   // newest first
-    const tileIndices = ['GWSA', 'Surface Water', 'Land Use', 'Recharge'];
-    const regionIndices = ['gwsa', 'ndwi', 'ndvi', 'recharge'];
-    
-    let completedTasks = 0;
-    const totalTasks = years.length * (tileIndices.length + regionIndices.length);
-
-    async function startPreload() {
-        console.log("🚀 Preloading Morocco GEE indices and regional data in the background...");
-        
-        // Sequentially preload by year to avoid hammering the local FastAPI backend with concurrent requests
-        for (const year of years) {
-            try {
-                await Promise.all([
-                    ...tileIndices.map(index => getTileUrl(index, year).catch(() => null)),
-                    ...regionIndices.map(index => getAllRegionsData(index, year).catch(() => null))
-                ]);
-                completedTasks += tileIndices.length + regionIndices.length;
-                const progress = Math.round((completedTasks / totalTasks) * 100);
-                if (onProgress) {
-                    onProgress(progress);
-                }
-            } catch (err) {
-                console.error(`⚠️ Failed to preload GEE data for year ${year}:`, err);
-            }
-        }
-        console.log("⚡ Morocco GEE background preloading completed! Local cache is fully warmed.");
-    }
-
-    startPreload();
+// Background preloader: warms the cache for ONE season (the one on screen), one request
+// at a time, so it never competes with the layer the user actually clicks. (It used to
+// fire 112 requests for every year at startup.)
+export function preloadSeason(year) {
+    const tileIndices = ['GWSA', 'Moisture', 'Land Use', 'Water Surplus'];
+    const regionIndices = ['gwsa', 'ndmi', 'ndvi', 'surplus'];
+    (async () => {
+        for (const index of tileIndices) await getTileUrl(index, year).catch(() => null);
+        for (const index of regionIndices) await getAllRegionsData(index, year).catch(() => null);
+    })();
 }
 
 // ── Land profile: agronomic data layers ─────────────────────────────────────

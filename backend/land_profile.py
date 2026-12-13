@@ -57,7 +57,7 @@ def get_layer_tile(layer_id: str, year: int) -> dict:
         return _tile_cache[key]
 
     image, _ = _build(layer, year)
-    image = image.clip(backend.get_boundary())
+    image = image.select(layer.id).clip(backend.get_boundary())
     if layer.display:
         image = layer.display(image)
 
@@ -86,7 +86,15 @@ def _reduce_point(layer: Layer, image: ee.Image, point: ee.Geometry):
         reducer = ee.Reducer.mode() if layer.classes else ee.Reducer.mean()
         stats = image.reduceRegion(reducer, point.buffer(POINT_BUFFER_M),
                                    scale=layer.native_scale, bestEffort=True, maxPixels=1e9)
-    return stats.get(layer.id).getInfo(), None
+    return _value_and_detail(layer, stats)
+
+
+def _value_and_detail(layer: Layer, stats):
+    """Main value; for layers with extra bands, (value, {"detail": text})."""
+    if not layer.detail:
+        return stats.get(layer.id).getInfo(), None
+    values = stats.getInfo()
+    return values.get(layer.id), {"detail": layer.detail(values)}
 
 
 def _reduce_region(layer: Layer, image: ee.Image, geometry: ee.Geometry):
@@ -114,7 +122,7 @@ def _reduce_region(layer: Layer, image: ee.Image, geometry: ee.Geometry):
 
     stats = image.reduceRegion(ee.Reducer.mean(), geometry, scale=scale,
                                bestEffort=True, maxPixels=1e10, tileScale=4)
-    return stats.get(layer.id).getInfo(), None
+    return _value_and_detail(layer, stats)
 
 
 def _extract(layer: Layer, year: int, reducer_fn, geometry, mode: str) -> dict:
@@ -149,6 +157,8 @@ def _extract(layer: Layer, year: int, reducer_fn, geometry, mode: str) -> dict:
         else:
             image, year_used = _build(layer, year)
             value, breakdown = reducer_fn(layer, image, geometry)
+            if isinstance(breakdown, dict):          # extra-band detail, not a class breakdown
+                detail, breakdown = breakdown["detail"], None
         entry["year_used"] = year_used
         entry["period"] = period_text(layer, year_used)
         if value is not None:

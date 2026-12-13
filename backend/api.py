@@ -26,9 +26,9 @@ LAST_SEASON = 2026   # 2025/26: CHIRPS, ERA5-Land, MODIS and FLDAS cover it; slo
 
 def _check_season(index_lower: str, index: str, year: int):
     # GWSA beyond the last GRACE season is served for that last season (see backend.core_season)
-    if index_lower in ["gwsa", "grace", "recharge", "groundwater recharge"] and (year < 2003 or year > LAST_SEASON):
+    if index_lower in ["gwsa", "grace", "water surplus", "surplus"] and (year < 2003 or year > LAST_SEASON):
         raise HTTPException(status_code=400, detail=f"Groundwater data ({index}) is only available for seasons 2003 to {LAST_SEASON}. Received year={year}.")
-    if index_lower in ["surface water", "ndwi", "land use", "ndvi"] and (year < 2001 or year > LAST_SEASON):
+    if index_lower in ["moisture", "ndmi", "land use", "ndvi"] and (year < 2001 or year > LAST_SEASON):
         raise HTTPException(status_code=400, detail=f"MODIS data ({index}) is only available for seasons 2001 to {LAST_SEASON}. Received year={year}.")
 
 
@@ -51,7 +51,7 @@ def get_tile(index: str, year: int):
     """
     Returns a tile URL for a given index and year.
     
-    - **index**: 'gwsa', 'ndwi', or 'ndvi'
+    - **index**: 'gwsa', 'ndmi', 'ndvi' or 'surplus'
     - **year**: e.g. 2020
     """
     index_lower = index.lower()
@@ -79,12 +79,12 @@ def get_gwsa_data(year: int, region: str = Query(..., description="Region name")
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@app.get("/data/ndwi/{year}")
-def get_ndwi_data(year: int, region: str = Query(..., description="Region name")):
-    """Returns mean NDWI value for a region and year."""
+@app.get("/data/ndmi/{year}")
+def get_ndmi_data(year: int, region: str = Query(..., description="Region name")):
+    """Returns mean NDMI (vegetation moisture) for a region and season."""
     try:
         region_geom = backend.get_region(region)
-        data = backend.ndwi_data(year, region_geom)
+        data = backend.ndmi_data(year, region_geom)
         return {"region": region, "year": year, "data": data}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
@@ -108,7 +108,7 @@ def get_all_regions(index: str, year: int):
     """
     Returns mean index value for all 12 Moroccan regions in one call.
     
-    - **index**: 'gwsa', 'ndwi', or 'ndvi'
+    - **index**: 'gwsa', 'ndmi', 'ndvi' or 'surplus'
     - **year**: e.g. 2020
     """
     index_lower = index.lower()
@@ -128,7 +128,7 @@ def get_all_regions(index: str, year: int):
 @app.get("/data/time-series")
 def get_time_series(
     region: str = Query(..., description="Region name"),
-    index: str = Query(..., description="'groundwater', 'ndwi', or 'ndvi'"),
+    index: str = Query(..., description="'gwsa', 'ndmi', 'ndvi' or 'surplus'"),
     start_year: int = Query(..., description="Start year"),
     end_year: int = Query(..., description="End year"),
 ):
@@ -163,7 +163,7 @@ def get_admin2():
 
 @app.get("/data/point")
 def get_point_data(lat: float = Query(..., description="Latitude"), lon: float = Query(..., description="Longitude"), year: int = Query(..., description="Year")):
-    """Returns groundwater storage anomaly, recharge, NDWI and NDVI at a point for a farming season."""
+    """Returns groundwater storage anomaly, water surplus, NDMI and NDVI at a point for a farming season."""
     if year < 2003 or year > LAST_SEASON:
         raise HTTPException(status_code=400, detail=f"Data is only available for seasons 2003 to {LAST_SEASON}. Received year={year}.")
     try:

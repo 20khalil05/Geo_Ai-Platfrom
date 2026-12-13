@@ -46,12 +46,16 @@ JRC_WATER = "JRC/GSW1_4/GlobalSurfaceWater"
 WORLDCOVER = "ESA/WorldCover/v200"
 WORLDCEREAL = "ESA/WorldCereal/2021/MODELS/v100"
 ACCESSIBILITY = "Oxford/MAP/accessibility_to_cities_2015_v1_0"   # deprecated but available
-WORLDPOP = "WorldPop/GP/100m/pop"                                # deprecated, data to 2020
+GHSL_BUILT = "JRC/GHSL/P2023A/GHS_BUILT_S"                        # built-up surface, 100 m, 5-year epochs
 WDPA = "WCMC/WDPA/current/polygons"
 CMIP6 = "NASA/GDDP-CMIP6"
 GRACE = backend.GRACE_DATASET
 
-CMIP6_MODELS = ["ACCESS-CM2", "MPI-ESM1-2-HR", "MRI-ESM2-0"]
+# 10 models from 10 different modelling centres, from cooler (INM-CM5-0) to warmer (UKESM1-0-LL)
+CMIP6_MODELS = ["ACCESS-CM2", "CNRM-ESM2-1", "EC-Earth3", "GFDL-ESM4", "INM-CM5-0",
+                "IPSL-CM6A-LR", "MIROC6", "MPI-ESM1-2-HR", "MRI-ESM2-0", "UKESM1-0-LL"]
+# Precomputed by scripts/precompute_future_climate.py (too slow to compute live)
+FUTURE_CLIMATE_ASSET = f"projects/{backend.EE_PROJECT}/assets/ardi_invest/future_climate_ssp245_v1"
 CLIMATOLOGY = (1991, 2020)   # WMO standard normal period, as seasons 1990/91 → 2019/20
 LAPSE_RATE = -0.0065         # °C per metre, used to bring ERA5-Land temperatures to the real elevation
 GRACE_TREND_START = 2003     # first full year of GRACE
@@ -95,6 +99,7 @@ class Layer:
     slow: bool = False                        # heavy computation: tiles render slowly
     region_scale: Optional[float] = None      # metres; coarser grid for heavy regional means
     point_fn: Optional[Callable] = None       # (lat, lon, season) → {"value", "detail"}: Python, points only
+    detail: Optional[Callable[[dict], str]] = None   # extra bands of the image → short text after the note
 
     @property
     def temporal(self) -> bool:
@@ -639,13 +644,19 @@ def _morocco_bounds():
     return ee.Geometry.Rectangle([-17.5, 20.5, -0.9, 36.1])
 
 
-def build_population(year):
-    y = max(2000, min(int(year), 2020))
+def build_urban_pressure(_y):
+    # Share of built-up land within ~5 km (2020): high values mean land is likely to be
+    # urbanised, expensive and contested. Built surface (m² per 100 m cell) → fraction on a
+    # 1 km grid, then a 5 km circular mean.
+    built = (
+        ee.ImageCollection(GHSL_BUILT).filter(ee.Filter.eq("system:index", "2020"))
+        .first().select("built_surface").divide(10000)
+    )
+    grid = ee.Projection("EPSG:3857").atScale(1000)
+    km = built.reduceResolution(ee.Reducer.mean(), maxPixels=256).reproject(grid)
     return (
-        ee.ImageCollection(WORLDPOP)
-        .filterBounds(_morocco_bounds())
-        .filter(ee.Filter.eq("year", y))
-        .select("population").mosaic().rename("population")
+        km.focalMean(5000, "circle", "meters").reproject(grid)
+        .multiply(100).rename("urban_pressure")
     )
 
 
@@ -659,28 +670,35 @@ def build_protected(_y):
     return ee.Image(0).byte().paint(fc, 1).rename("protected")
 
 
-# ── Future climate (CMIP6, SSP2-4.5, 3-model ensemble) ───────────────────────
+# ── Future climate (CMIP6, SSP2-4.5, 10-model ensemble, precomputed) ─────────
 
-def _cmip_mean(var, scenario, start, end):
-    return (
-        ee.ImageCollection(CMIP6)
-        .filter(ee.Filter.inList("model", CMIP6_MODELS))
-        .filter(ee.Filter.eq("scenario", scenario))
-        .filterDate(f"{start}-01-01", f"{end + 1}-01-01")
-        .select(var).mean()
-    )
+def _future(band_prefix, name):
+    img = ee.Image(FUTURE_CLIMATE_ASSET)
+    bands = [f"{band_prefix}_mean", f"{band_prefix}_min", f"{band_prefix}_max"]
+    out = img.select(bands, [name, f"{name}_min", f"{name}_max"])
+    if band_prefix == "rain":
+        out = out.addBands(img.select(["rain_drying"], [f"{name}_drying"]))
+    return out
 
 
 def build_future_temp(_y):
-    hist = _cmip_mean("tas", "historical", 1995, 2014)
-    fut = _cmip_mean("tas", "ssp245", 2041, 2060)
-    return fut.subtract(hist).rename("future_temp")
+    return _future("temp", "future_temp")
 
 
 def build_future_rain(_y):
-    hist = _cmip_mean("pr", "historical", 1995, 2014)
-    fut = _cmip_mean("pr", "ssp245", 2041, 2060)
-    return fut.subtract(hist).divide(hist).multiply(100).rename("future_rain")
+    return _future("rain", "future_rain")
+
+
+def _detail_future_temp(v):
+    lo, hi = v.get("future_temp_min"), v.get("future_temp_max")
+    return f"{len(CMIP6_MODELS)} models: {lo:.1f} to {hi:.1f} °C" if lo is not None else ""
+
+
+def _detail_future_rain(v):
+    lo, hi, dry = v.get("future_rain_min"), v.get("future_rain_max"), v.get("future_rain_drying")
+    if lo is None:
+        return ""
+    return f"{int(round(dry))} of {len(CMIP6_MODELS)} models project drying; range {lo:+.0f} to {hi:+.0f} %"
 
 
 # ── Catalog ──────────────────────────────────────────────────────────────────
@@ -1007,25 +1025,31 @@ LAYERS = [
           vis={"min": 0, "max": 360, "palette": ["#1a9850", "#d9ef8b", "#fee08b", "#d73027", "#67001f"]},
           rating=[(60, "good", "Close to markets and services"), (180, "fair", "Moderately remote"),
                   (INF, "poor", "Remote — high transport costs")]),
-    Layer("population", "Population (10 km radius)", "access", "people",
-          "People living within 10 km (map: people per 100 m cell). Proxy for labour availability.",
-          "WorldPop (100 m)", build_population, 100, dataset=None, digits=0, period="2020",
-          reducer="sum", sum_radius=10000,
+    Layer("urban_pressure", "Urban pressure", "access", "% built",
+          "Share of land covered by buildings within ~5 km (2020). High values: land likely to be urbanised, "
+          "expensive and contested for water.",
+          "JRC GHSL built-up surface (100 m)", build_urban_pressure, 1000, digits=1, period="2020",
           vis={"min": 0, "max": 20, "palette": ["#fff5eb", "#fdae6b", "#e6550d", "#7f2704"]},
-          display=lambda img: img.updateMask(img.gt(0.5)),
-          rating=[(2000, "poor", "Labour scarce"), (20000, "fair", "Rural labour pool"),
-                  (INF, "good", "Good labour availability")]),
+          # calibrated: farm plains 0–2 %, Berrechid / Bouskoura ≈ 5 %, Aït Melloul 14 %, Casablanca 25 %
+          # (GHSL counts roof area only, so even city centres stay well below 100 %)
+          rating=[(3, "good", "Rural — little urban pressure"),
+                  (8, "fair", "Peri-urban — rising land prices, conversion pressure"),
+                  (INF, "poor", "Urban fringe — farmland likely to be converted")]),
 
     # ── Future climate ──
     Layer("future_temp", "Warming by 2050", "future", "°C",
-          "Change in mean temperature, 2041–2060 vs 1995–2014, SSP2-4.5, 3-model mean.",
-          "NASA GDDP-CMIP6 (25 km)", build_future_temp, 27830, digits=1, period="2041–2060", slow=True,
+          "Change in mean temperature, 2041–2060 vs 1995–2014, SSP2-4.5, mean of 10 CMIP6 models "
+          "(the note gives the range between models).",
+          "NASA GDDP-CMIP6 (25 km)", build_future_temp, 27830, digits=1, period="2041–2060",
+          detail=_detail_future_temp,
           vis={"min": 1, "max": 3, "palette": P_HEAT},
           rating=[(1.5, "good", "Limited warming"), (2.2, "fair", "Significant warming"),
                   (INF, "poor", "Strong warming — higher water demand")]),
     Layer("future_rain", "Rainfall change by 2050", "future", "%",
-          "Change in precipitation, 2041–2060 vs 1995–2014, SSP2-4.5, 3-model mean.",
-          "NASA GDDP-CMIP6 (25 km)", build_future_rain, 27830, digits=0, period="2041–2060", slow=True,
+          "Change in precipitation, 2041–2060 vs 1995–2014, SSP2-4.5, mean of 10 CMIP6 models "
+          "(the note says how many models agree on drying).",
+          "NASA GDDP-CMIP6 (25 km)", build_future_rain, 27830, digits=0, period="2041–2060",
+          detail=_detail_future_rain,
           vis={"min": -30, "max": 10, "palette": ["#8c510a", "#d8b365", "#f6e8c3", "#c7eae5", "#01665e"]},
           rating=[(-20, "poor", "Strong drying projected"), (-5, "fair", "Moderate drying projected"),
                   (INF, "good", "Stable rainfall projected")]),

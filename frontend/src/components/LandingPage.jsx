@@ -241,7 +241,7 @@ export default function LandingPage({ onLaunch }) {
                   </div>
                   <div className="window-title">
                     {activeSlide === 1 && "INDEX.GROUNDWATER_STORAGE"}
-                    {activeSlide === 2 && "INDEX.NDWI_SURFACE_WATER"}
+                    {activeSlide === 2 && "INDEX.NDMI_IRRIGATION"}
                     {activeSlide === 3 && "INDEX.NDVI_LAND_USE"}
                   </div>
                 </div>
@@ -277,12 +277,12 @@ export default function LandingPage({ onLaunch }) {
                       <div className="mock-map-popup">
                         <div className="popup-tag info">WATER SOURCE</div>
                         <div className="popup-header">Al Massira Dam</div>
-                        <div className="popup-row"><span>NDWI Index:</span><span className="popup-val safe">+0.28 (Water Body)</span></div>
+                        <div className="popup-row"><span>NDMI (crops below):</span><span className="popup-val safe">+0.41 (Well watered)</span></div>
                         <div className="popup-row"><span>Capacity:</span><span className="popup-val">62% (Moderate)</span></div>
                       </div>
                       <div className="mock-map-legend">
                         <div className="legend-bar ndwi-gradient"></div>
-                        <div className="legend-labels"><span>Dry Soil (-1)</span><span>Water (+1)</span></div>
+                        <div className="legend-labels"><span>Dry (-0.2)</span><span>Moist (+0.5)</span></div>
                       </div>
                     </div>
                   </div>
@@ -316,8 +316,8 @@ export default function LandingPage({ onLaunch }) {
             <div className="showcase-content">
               <div className="showcase-slide" data-slide-id="1">
                 <span className="slide-number">01 / AQUIFER RESERVES</span>
-                <h3>Groundwater Storage & Recharge (GWSA & GWR)</h3>
-                <p>Assess subterranean supply and replenishment trends. Track gravity anomalies via GRACE (GWSA) alongside recharge estimates (GWR) from the FLDAS land model, and the long-term groundwater trend since 2003.</p>
+                <h3>Groundwater Storage & Water Surplus (GWSA & rain − ET)</h3>
+                <p>Assess subterranean supply and replenishment trends. Track gravity anomalies via GRACE (GWSA) alongside the water surplus left for runoff and recharge (rainfall − evapotranspiration, FLDAS land model), and the long-term groundwater trend since 2003.</p>
                 <div className="slide-tags">
                   <span className="slide-tag">GRACE Satellite</span>
                   <span className="slide-tag">FLDAS</span>
@@ -327,11 +327,11 @@ export default function LandingPage({ onLaunch }) {
 
               <div className="showcase-slide" data-slide-id="2">
                 <span className="slide-number">02 / RESERVOIR & BASIN HEALTH</span>
-                <h3>Open Water & Irrigation Evidence (NDWI & Summer Greenness)</h3>
-                <p>Locate reservoirs and canals with the NDWI open-water index, and see which land has really been irrigated: fields that stay green through Morocco's dry summer, year after year, have proven access to water.</p>
+                <h3>Crop Moisture & Irrigation Evidence (NDMI & Summer Greenness)</h3>
+                <p>Measure how much water crops hold with the NDMI moisture index, and see which land has really been irrigated: fields that stay green through Morocco's dry summer, year after year, have proven access to water.</p>
                 <div className="slide-tags">
                   <span className="slide-tag">MODIS</span>
-                  <span className="slide-tag">NDWI</span>
+                  <span className="slide-tag">NDMI</span>
                   <span className="slide-tag">Dam Monitoring</span>
                 </div>
               </div>
@@ -401,8 +401,8 @@ export default function LandingPage({ onLaunch }) {
               <h2>Multi-Spectral Remote Sensing Analysis</h2>
               <p>Our platform accesses the Google Earth Engine data catalogs to stream satellite imagery from Landsat and Sentinel constellations in real-time. By computing mathematical combinations of light waves, we reveal indicators hidden to the naked eye.</p>
               <ul className="detail-bullet-list">
-                <li><strong>Groundwater Storage (GWSA) & Recharge (GWR)</strong>: Tracks deep regional aquifer changes, water table drops, and annual replenishment rates.</li>
-                <li><strong>Open Water (NDWI) & Summer Irrigation</strong>: Maps reservoirs and open water, and detects land that stays green through the dry summer — evidence of irrigation.</li>
+                <li><strong>Groundwater Storage (GWSA) & Water Surplus</strong>: Tracks deep regional aquifer changes, water table drops, and the rain left over each season to refill them.</li>
+                <li><strong>Crop Moisture (NDMI) & Summer Irrigation</strong>: Measures water stress in crops and detects land that stays green through the dry summer — evidence of irrigation.</li>
                 <li><strong>Vegetation Canopy (NDVI) & Cropping History</strong>: Monitors crop health, seasonal peak greenness and how many seasons the land was cropped.</li>
               </ul>
             </div>
@@ -458,8 +458,8 @@ export default function LandingPage({ onLaunch }) {
           <div className="index-cards-grid">
             {[
               { icon: '💧', name: 'GWSA', full: 'Groundwater Storage Anomaly', desc: 'GRACE satellite gravity anomalies tracking deep aquifer volume changes over time.', color: '#4575b4' },
-              { icon: '🌧️', name: 'GWR', full: 'Groundwater Recharge', desc: 'Annual infiltration rate estimating how fast precipitation replenishes aquifers.', color: '#2171b5' },
-              { icon: '🌊', name: 'NDWI', full: 'Open Water Index', desc: 'MODIS normalized difference water index mapping lakes, reservoirs and open water.', color: '#1E90FF' },
+              { icon: '🌧️', name: 'SUR', full: 'Water Surplus', desc: 'Season rainfall minus evapotranspiration: the water left to run off and recharge aquifers.', color: '#2171b5' },
+              { icon: '💦', name: 'NDMI', full: 'Vegetation Moisture', desc: 'MODIS near-infrared / shortwave-infrared index showing how much water crops and soil hold.', color: '#1E90FF' },
               { icon: '🌾', name: 'NDVI', full: 'Vegetation Cover', desc: 'MODIS normalized difference vegetation index monitoring crop canopy density.', color: '#10b981' },
               { icon: '🚿', name: 'IRR', full: 'Summer Irrigation', desc: 'Share of the last 10 summers where the land stayed green: evidence of real water access.', color: '#08519c' },
               { icon: '🟫', name: 'TAW', full: 'Available Soil Water', desc: 'Water the root zone can store for crops, from soil texture, organic matter, depth and stones.', color: '#8c510a' },

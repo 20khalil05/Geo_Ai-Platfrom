@@ -1,7 +1,7 @@
 # Ardi Invest — GeoAI Morocco
 
 Geospatial resource & investment advisor for Morocco. Satellite indices from
-**Google Earth Engine** (groundwater storage anomaly `GWSA`, `NDWI`, `NDVI`, …)
+**Google Earth Engine** (groundwater storage anomaly `GWSA`, water surplus, `NDMI`, `NDVI`, …)
 are aggregated per region / point and shown on an interactive map, with a
 land profile of 43 agronomic layers for any point or region. An AI advisor
 is being rebuilt from scratch.
@@ -48,7 +48,8 @@ npm start
 **Time convention.** Year N is the farming season N-1/N: 1 September → 31 August (the
 Moroccan *campagne agricole*). Decision layers are long-term values over the 10 or 20
 seasons ending at the selected one (means and frequencies); "this season" layers are for
-monitoring. The core indices (GWSA, recharge, NDWI, NDVI) follow the same seasons.
+monitoring. The core indices (GWSA, water surplus = FLDAS rain − ET, NDMI vegetation moisture, NDVI)
+follow the same seasons. The app preloads only the season on screen, one request at a time.
 
 Seasons run up to **2025/26**. CHIRPS, ERA5-Land, MODIS and FLDAS cover it; GRACE (GWSA,
 groundwater trend) and TerraClimate (water deficit) end in 2024 in Earth Engine, so those
@@ -74,8 +75,10 @@ replacement was compared and rejected (see `backend/scripts/source_comparison/re
   green in July–August) and its recent change, peak greenness, cropping history,
   greenness trend, annual cropland.
 - **Access & constraints:** protected areas (biosphere reserves excluded), travel time to a
-  city, population.
-- **Future climate:** CMIP6 warming and rainfall change by 2041–2060.
+  city, urban pressure (GHSL share of built-up land within 5 km).
+- **Future climate:** warming and rainfall change by 2041–2060, mean of 10 CMIP6 models with
+  their range and model agreement. Precomputed once into an Earth Engine asset by
+  `backend/scripts/precompute_future_climate.py` (too slow to compute live).
 
 Add or change a layer in `backend/land_layers.py` only: the API, map menu, legend,
 profile panel and exports all follow the catalog.
